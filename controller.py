@@ -93,8 +93,8 @@ class InputController:
             x_roi, y_roi = index_tip_roi
             screen_x = int(np.interp(x_roi, [0.0, 1.0], [0, self._cfg.display.width - 1]))
             screen_y = int(np.interp(y_roi, [0.0, 1.0], [0, self._cfg.display.height - 1]))
-            screen_x = np.clip(screen_x, 0, self._cfg.display.width - 1)
-            screen_y = np.clip(screen_y, 0, self._cfg.display.height - 1)
+            screen_x = int(np.clip(screen_x, 0, self._cfg.display.width - 1))
+            screen_y = int(np.clip(screen_y, 0, self._cfg.display.height - 1))
 
             if not self._lock_active:
                 self._screen_pos = (screen_x, screen_y)

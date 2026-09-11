@@ -34,7 +34,7 @@ The web dashboard provides a real-time view of:
 - Python 3.10+
 - Linux (X11 display server)
 - Webcam or DroidCam
-- Python packages: `opencv-python`, `mediapipe`, `numpy`, `pynput`, `pyyaml`
+- `curl` (for downloading model/lib files)
 
 ### Quick Start
 
@@ -47,12 +47,8 @@ cd gesture-control
 python -m venv .venv
 source .venv/bin/activate
 
-# Install dependencies
-pip install -r requirements.txt
-pip install -r requirements_web.txt
-
-# Copy config file
-cp config.yaml ~/.gesture_control/config.yaml
+# Run setup (downloads model + web libs + installs packages)
+bash setup.sh
 
 # Run OpenCV-only mode
 python main.py
@@ -60,6 +56,33 @@ python main.py
 # Or run web dashboard mode
 python run_dashboard.py
 # Then open http://localhost:5000 in your browser
+```
+
+### What `setup.sh` downloads
+
+The setup script fetches these files (not committed to git):
+
+| File | Purpose | Size |
+|------|---------|------|
+| `hand_landmarker.task` | MediaPipe hand tracking model | ~7.5 MB |
+| `web/static/lib/pico.min.css` | CSS framework for dashboard | ~82 KB |
+| `web/static/lib/socket.io.min.js` | WebSocket client for live updates | ~46 KB |
+| `web/static/lib/chart.min.js` | Real-time performance charts | ~204 KB |
+
+### Manual download (if setup.sh fails)
+
+If the automatic download doesn't work in your region:
+
+```bash
+# Hand landmarker model — place in project root
+curl -L -o hand_landmarker.task \
+  "https://github.com/sanderdesnaijer/mediapipe-model-mirrors/releases/download/v1/hand_landmarker.task"
+
+# Web dashboard libs — place in web/static/lib/
+mkdir -p web/static/lib
+curl -L -o web/static/lib/pico.min.css "https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"
+curl -L -o web/static/lib/socket.io.min.js "https://cdn.jsdelivr.net/npm/socket.io-client@4/dist/socket.io.min.js"
+curl -L -o web/static/lib/chart.min.js "https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"
 ```
 
 ### DroidCam Setup (If Your PC camera isn't good enough)
@@ -122,8 +145,8 @@ When in keyboard mode (triggered by mode switch gesture), the app types characte
 gesture-control/
 ├── main.py              # OpenCV-only entry point
 ├── run_dashboard.py     # Web dashboard entry point
+├── setup.sh             # One-shot setup script (downloads model + libs)
 ├── config.py            # Configuration dataclasses and loader
-├── config.yaml          # Default configuration
 ├── gestures.py          # Gesture state machine
 ├── controller.py        # Input controller (pynput mouse/keyboard)
 ├── tracker.py           # Vision tracker (MediaPipe + OpenCV)
@@ -133,7 +156,7 @@ gesture-control/
 ├── keyboard.py          # Virtual keyboard overlay
 ├── requirements.txt     # Python dependencies
 ├── requirements_web.txt # Web dashboard dependencies
-├── hand_landmarker.task # MediaPipe model file
+├── hand_landmarker.task # MediaPipe model (downloaded by setup.sh)
 ├── web/                 # Flask web dashboard
 │   ├── engine.py        # Thread-safe vision engine
 │   ├── server.py        # Flask + SocketIO app factory
@@ -146,7 +169,7 @@ gesture-control/
 │       ├── js/charts.js
 │       ├── js/settings.js
 │       ├── js/video.js
-│       └── lib/          # Local CDN libraries
+│       └── lib/          # CDN libraries (downloaded by setup.sh)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pyproject.toml

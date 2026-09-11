@@ -5,43 +5,35 @@ __pycache__/
 *.so
 .Python
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
 *.egg
 MANIFEST
-
-# Web dashboard local libraries (download separately)
-web/static/lib/*.min.js
-web/static/lib/*.min.css
-
-# Local lib directories (not web/static/lib)
-/lib/
-/lib64/
 
 # Virtual Environment
 .venv/
 venv/
 ENV/
 env/
-.venv/bin/
 
-# Config files (sensitive/user-specific)
+# Downloaded by setup.sh (not committed)
+hand_landmarker.task
+web/static/lib/*.min.js
+web/static/lib/*.min.css
+
+# Local lib directories
+/lib/
+/lib64/
+
+# Config files (user-specific)
 config.yaml
 ~/.gesture_control/
 *.local
 
-# MediaPipe model
-hand_landmarker.task
+# Environment
+.env
+.env.local
+.env.*.local
 
 # IDE
 .idea/
@@ -49,6 +41,9 @@ hand_landmarker.task
 *.swp
 *.swo
 *~
+*.iml
+*.iws
+*.ipr
 
 # OS
 .DS_Store
@@ -64,64 +59,17 @@ htmlcov/
 .tox/
 .nox/
 
-# Misc
-*.md.bak
-*.bak
-tmp/
-temp/
-
-# Web dashboard generated
-web/static/lib/*.min.js
-web/static/lib/*.min.css
-
-# Environment
-.env
-.env.local
-.env.*.local
-
-# Jupyter
-.ipynb_checkpoints
-
-# PyCharm
-.idea/
-*.iml
+# Ruff/flake8
+.ruff_cache/
+.flake8
 
 # MyPy
 *.typed
 .mypy_cache/
 
-# Ruff/flake8
-.ruff_cache/
-.flake8
-
 # Pip
 pip-log.txt
-pip-delete-this-directory.txt
 
-# Celery
-celerybeat-schedule
-celerybeat.pid
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
-.env
-.conda
-.pypirc
-
-# pyenv
-.python-version
-
-# poetry
+# Poetry
 poetry.lock
 .poetry/
-
-# Bundle
-.bundle/
-
-# JetBrains
-.idea/
-*.iml
-*.iws
-*.ipr
