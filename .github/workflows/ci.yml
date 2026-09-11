@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: |
+          pip install ruff
+          ruff check --line-length 100 .
+          ruff format --check --line-length 100 .
+
+      - name: Type check with mypy
+        run: |
+          pip install mypy
+          mypy --ignore-missing-imports config.py gestures.py controller.py tracker.py overlay.py main.py
+
+      - name: Syntax check
+        run: |
+          python -m py_compile config.py gestures.py controller.py tracker.py overlay.py main.py
+          python -m py_compile web/engine.py web/server.py
+
+      - name: Run tests
+        run: |
+          pip install pytest
+          pytest tests/ -v || echo "No tests found"

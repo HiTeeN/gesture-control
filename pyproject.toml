@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "gesture-control"
+version = "1.0.0"
+description = "Hand gesture controller for Linux desktop using MediaPipe and pynput"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Gesture Control Contributors"}
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Software Development :: User Interfaces",
+    "Topic :: Software Development :: Embedded Systems",
+]
+dependencies = [
+    "opencv-python>=4.8.0",
+    "opencv-contrib-python>=4.8.0",
+    "mediapipe>=1.0.0",
+    "numpy>=2.0.0",
+    "pynput>=1.8.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+web = [
+    "Flask>=3.0.0",
+    "Flask-SocketIO>=5.3.0",
+    "eventlet>=0.36.0",
+]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+    "mypy>=1.0",
+]
+
+[project.scripts]
+gesture-control = "main:main"
+gesture-dashboard = "run_dashboard:main"
+
+[tool.setuptools.packages.find]
+include = ["*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+strict_optional = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = ["-v", "--tb=short"]

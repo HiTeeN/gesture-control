@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  gesture-control:
+    build: .
+    container_name: gesture-control
+    privileged: true
+    volumes:
+      - /dev/video:/dev/video
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    environment:
+      - DISPLAY=:0
+      - XAUTHORITY=/home/gudiya/.Xauthority
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    stdin_open: true
+    tty: true

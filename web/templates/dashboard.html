@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gesture Control Dashboard</title>
+    <link rel="stylesheet" href="/static/lib/pico.min.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+    <div class="app">
+        <header class="top-bar">
+            <div class="logo">
+                <div class="logo-text">
+                    <h1>Gesture Control</h1>
+                    <span class="logo-sub">Real-time Hand Tracking Dashboard</span>
+                </div>
+            </div>
+            <div class="status-bar">
+                <div class="status-pill" id="pill-connection">
+                    <span class="status-dot dot-yellow"></span>
+                    Connecting...
+                </div>
+                <div class="status-pill" id="pill-hand">
+                    <span class="status-dot dot-red"></span>
+                    No Hand
+                </div>
+                <div class="status-pill" id="pill-mode">
+                    <span class="status-dot dot-blue"></span>
+                    MOUSE
+                </div>
+                <div class="status-pill" id="pill-gesture">
+                    <span class="status-dot dot-gray"></span>
+                    NONE
+                </div>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <div class="col-left">
+                <div class="card video-card">
+                    <div class="card-header">
+                        <h2>Camera Feed</h2>
+                        <div class="video-controls">
+                            <button id="btn-toggle-hud" class="ctrl-btn" title="Toggle HUD overlay">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                                <span>HUD</span>
+                            </button>
+                            <button id="btn-toggle-debug" class="ctrl-btn" title="Toggle debug overlay">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                <span>Debug</span>
+                            </button>
+                            <button id="btn-toggle-landmarks" class="ctrl-btn" title="Toggle landmark points">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
+                                <span>Points</span>
+                            </button>
+                            <button id="btn-fullscreen" class="ctrl-btn" title="Toggle fullscreen">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                                <span>Full</span>
+                            </button>
+                            <button id="btn-reset-filter" class="ctrl-btn" title="Reset OneEuro filter">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                                <span>Reset</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="video-container" id="video-container">
+                        <img id="video-stream" alt="Camera feed" />
+                        <div class="video-overlay">
+                            <span id="overlay-fps">-- FPS</span>
+                            <span id="overlay-latency">-- ms</span>
+                        </div>
+                        <div class="video-overlay-right">
+                            <span id="overlay-gesture"></span>
+                        </div>
+                        <div class="fullscreen-controls" id="fullscreen-controls" style="display: none;">
+                            <button id="btn-exit-fullscreen" class="ctrl-btn" title="Exit fullscreen">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card metrics-card">
+                    <div class="card-header">
+                        <h2>Performance</h2>
+                    </div>
+                    <div class="metrics-row">
+                        <div class="metric-box">
+                            <div class="metric-icon green">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                            </div>
+                            <div class="metric-data">
+                                <span class="metric-val" id="m-fps">--</span>
+                                <span class="metric-lbl">FPS</span>
+                            </div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-icon amber">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            </div>
+                            <div class="metric-data">
+                                <span class="metric-val" id="m-latency">--</span>
+                                <span class="metric-lbl">Latency</span>
+                            </div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-icon blue">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </div>
+                            <div class="metric-data">
+                                <span class="metric-val" id="m-quality">--%</span>
+                                <span class="metric-lbl">Quality</span>
+                            </div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-icon purple">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v6"/></svg>
+                            </div>
+                            <div class="metric-data">
+                                <span class="metric-val" id="m-hand-rate">--%</span>
+                                <span class="metric-lbl">Detection</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="charts-grid">
+                        <div class="chart-box"><canvas id="chart-fps"></canvas></div>
+                        <div class="chart-box"><canvas id="chart-latency"></canvas></div>
+                        <div class="chart-box"><canvas id="chart-quality"></canvas></div>
+                        <div class="chart-box"><canvas id="chart-hand-rate"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-right">
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <h2>Settings</h2>
+                    </div>
+                    <div class="settings-tabs">
+                        <button class="stab active" data-tab="gestures">Gestures</button>
+                        <button class="stab" data-tab="mediapipe">MediaPipe</button>
+                        <button class="stab" data-tab="one_euro">Filter</button>
+                        <button class="stab" data-tab="preprocessing">Processing</button>
+                        <button class="stab" data-tab="camera">Camera</button>
+                        <button class="stab" data-tab="hud">Display</button>
+                    </div>
+
+                    <div class="tab-content active" id="tab-gestures">
+                        <div class="setting-group">
+                            <div class="group-title">Click Detection</div>
+                            <div class="sub-group-title">Left Click (thumb-index)</div>
+                            <div class="setting-row">
+                                <label>Threshold</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.02" max="0.30" step="0.005" id="cfg-gestures-left_click_threshold" data-section="gestures" data-field="left_click_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Release</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.03" max="0.35" step="0.005" id="cfg-gestures-left_click_release" data-section="gestures" data-field="left_click_release">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="sub-group-title">Right Click (thumb-middle)</div>
+                            <div class="setting-row">
+                                <label>Threshold</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.02" max="0.30" step="0.005" id="cfg-gestures-right_click_threshold" data-section="gestures" data-field="right_click_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Release</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.03" max="0.35" step="0.005" id="cfg-gestures-right_click_release" data-section="gestures" data-field="right_click_release">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="sub-group-title">Middle Click (thumb-ring)</div>
+                            <div class="setting-row">
+                                <label>Threshold</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.02" max="0.30" step="0.005" id="cfg-gestures-middle_click_threshold" data-section="gestures" data-field="middle_click_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Release</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.03" max="0.35" step="0.005" id="cfg-gestures-middle_click_release" data-section="gestures" data-field="middle_click_release">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-group">
+                            <div class="group-title">Timing & Smoothing</div>
+                            <div class="setting-row">
+                                <label>Click Cooldown</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.05" max="1.0" step="0.05" id="cfg-gestures-click_cooldown_sec" data-section="gestures" data-field="click_cooldown_sec">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Double Click Cooldown</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="0.8" step="0.05" id="cfg-gestures-double_click_cooldown_sec" data-section="gestures" data-field="double_click_cooldown_sec">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>EMA Alpha</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.05" max="1.0" step="0.05" id="cfg-gestures-pinch_ema_alpha" data-section="gestures" data-field="pinch_ema_alpha">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Hold Time (s)</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.02" max="0.30" step="0.01" id="cfg-gestures-pinch_hold_time" data-section="gestures" data-field="pinch_hold_time">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-group">
+                            <div class="group-title">Scroll & Swipe</div>
+                            <div class="setting-row">
+                                <label>Scroll Sensitivity</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.5" max="10.0" step="0.5" id="cfg-gestures-scroll_sensitivity" data-section="gestures" data-field="scroll_sensitivity">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Scroll Threshold</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.01" max="0.10" step="0.005" id="cfg-gestures-scroll_threshold" data-section="gestures" data-field="scroll_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Swipe Speed</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="2.0" step="0.1" id="cfg-gestures-swipe_speed_threshold" data-section="gestures" data-field="swipe_speed_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Swipe Drag Distance</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.01" max="0.10" step="0.005" id="cfg-gestures-swipe_drag_threshold" data-section="gestures" data-field="swipe_drag_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-group">
+                            <div class="group-title">Toggles</div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Scroll Gesture</label>
+                                <input type="checkbox" role="switch" id="cfg-gestures-scroll_gesture_enabled" data-section="gestures" data-field="scroll_gesture_enabled">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Swipe Gestures</label>
+                                <input type="checkbox" role="switch" id="cfg-gestures-swipe_enabled" data-section="gestures" data-field="swipe_enabled">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Swipe as Window Drag</label>
+                                <input type="checkbox" role="switch" id="cfg-gestures-swipe_drag_enabled" data-section="gestures" data-field="swipe_drag_enabled">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Peace Gesture</label>
+                                <input type="checkbox" role="switch" id="cfg-gestures-peace_enabled" data-section="gestures" data-field="peace_enabled">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Lock on Pinch</label>
+                                <input type="checkbox" role="switch" id="cfg-gestures-lock_coordinates_on_pinch" data-section="gestures" data-field="lock_coordinates_on_pinch">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-mediapipe">
+                        <div class="setting-group">
+                            <div class="group-title">Confidence Thresholds</div>
+                            <div class="setting-row">
+                                <label>Detection</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="1.0" step="0.05" id="cfg-mediapipe-min_detection_confidence" data-section="mediapipe" data-field="min_detection_confidence">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Tracking</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="1.0" step="0.05" id="cfg-mediapipe-min_tracking_confidence" data-section="mediapipe" data-field="min_tracking_confidence">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Presence</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="1.0" step="0.05" id="cfg-mediapipe-min_presence_confidence" data-section="mediapipe" data-field="min_presence_confidence">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Max Hands</label>
+                                <div class="setting-control">
+                                    <input type="range" min="1" max="2" step="1" id="cfg-mediapipe-max_num_hands" data-section="mediapipe" data-field="max_num_hands">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-one_euro">
+                        <div class="setting-group">
+                            <div class="group-title">One-Euro Filter</div>
+                            <div class="setting-row">
+                                <label>Min Cutoff</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="5.0" step="0.1" id="cfg-one_euro-min_cutoff" data-section="one_euro" data-field="min_cutoff">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Beta</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.001" max="0.1" step="0.001" id="cfg-one_euro-beta" data-section="one_euro" data-field="beta">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>D-Cutoff</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.1" max="5.0" step="0.1" id="cfg-one_euro-d_cutoff" data-section="one_euro" data-field="d_cutoff">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-preprocessing">
+                        <div class="setting-group">
+                            <div class="group-title">Image Processing</div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">CLAHE Enhancement</label>
+                                <input type="checkbox" role="switch" id="cfg-preprocessing-enable_clahe" data-section="preprocessing" data-field="enable_clahe">
+                            </div>
+                            <div class="setting-row">
+                                <label>CLAHE Clip Limit</label>
+                                <div class="setting-control">
+                                    <input type="range" min="1.0" max="8.0" step="0.5" id="cfg-preprocessing-clahe_clip_limit" data-section="preprocessing" data-field="clahe_clip_limit">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Bilateral Filter</label>
+                                <input type="checkbox" role="switch" id="cfg-preprocessing-enable_bilateral" data-section="preprocessing" data-field="enable_bilateral">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Background Subtraction</label>
+                                <input type="checkbox" role="switch" id="cfg-preprocessing-enable_bg_subtraction" data-section="preprocessing" data-field="enable_bg_subtraction">
+                            </div>
+                            <div class="setting-row">
+                                <label>BG Variance</label>
+                                <div class="setting-control">
+                                    <input type="range" min="10" max="100" step="5" id="cfg-preprocessing-bg_var_threshold" data-section="preprocessing" data-field="bg_var_threshold">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-camera">
+                        <div class="setting-group">
+                            <div class="group-title">Camera Settings</div>
+                            <div class="setting-row">
+                                <label>Device</label>
+                                <div class="setting-control">
+                                    <input type="text" id="cfg-camera-device" data-section="camera" data-field="device" placeholder="/dev/video0 or 0" style="width: 100%; padding: 0.2rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text-primary); font-family: var(--font-mono); font-size: 0.6rem;">
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Camera Backend</label>
+                                <div class="setting-control">
+                                    <select id="cfg-camera-backend" data-section="camera" data-field="backend" style="width: 100%; padding: 0.2rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text-primary); font-family: var(--font-mono); font-size: 0.6rem;">
+                                        <option value="v4l2">V4L2 (low-latency)</option>
+                                        <option value="any" selected>Default (fallback)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Auto Detect</label>
+                                <div class="setting-control">
+                                    <input type="checkbox" role="switch" id="cfg-camera-auto_detect" data-section="camera" data-field="auto_detect">
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Target FPS</label>
+                                <div class="setting-control">
+                                    <input type="number" min="15" max="60" step="1" id="cfg-camera-target_fps" data-section="camera" data-field="target_fps">
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>Exposure</label>
+                                <div class="setting-control">
+                                    <input type="range" min="-13" max="-1" step="1" id="cfg-camera-exposure" data-section="camera" data-field="exposure">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <label>White Balance</label>
+                                <div class="setting-control">
+                                    <input type="range" min="2800" max="6500" step="100" id="cfg-camera-white_balance_temp" data-section="camera" data-field="white_balance_temp">
+                                    <output></output>
+                                </div>
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Auto Exposure</label>
+                                <input type="checkbox" role="switch" id="cfg-camera-auto_exposure" data-section="camera" data-field="auto_exposure">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Auto White Balance</label>
+                                <input type="checkbox" role="switch" id="cfg-camera-auto_white_balance" data-section="camera" data-field="auto_white_balance">
+                            </div>
+                        </div>
+                        <div class="setting-group">
+                            <div class="group-title">Camera Detection</div>
+                            <div class="setting-row">
+                                <label>Detected Cameras</label>
+                                <div class="setting-control">
+                                    <button id="btn-scan-cameras" class="ctrl-btn" style="height: auto; padding: 0.2rem 0.5rem; font-size: 0.6rem; font-family: var(--font-mono);">Scan</button>
+                                    <span id="camera-list" style="font-family: var(--font-mono); font-size: 0.6rem; color: var(--text-secondary); margin-left: 0.5rem;"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-hud">
+                        <div class="setting-group">
+                            <div class="group-title">Display Options</div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">HUD Enabled</label>
+                                <input type="checkbox" role="switch" id="cfg-hud-enabled" data-section="hud" data-field="enabled">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Show Detection Quality</label>
+                                <input type="checkbox" role="switch" id="cfg-hud-show_detection_quality" data-section="hud" data-field="show_detection_quality">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Show Latency</label>
+                                <input type="checkbox" role="switch" id="cfg-hud-show_latency" data-section="hud" data-field="show_latency">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Show Gesture State</label>
+                                <input type="checkbox" role="switch" id="cfg-hud-show_gesture_state" data-section="hud" data-field="show_gesture_state">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Show Debug Dot</label>
+                                <input type="checkbox" role="switch" id="cfg-hud-show_dot" data-section="hud" data-field="show_dot">
+                            </div>
+                            <div class="setting-toggle">
+                                <label class="toggle-label">Show Debug Trail</label>
+                                <input type="checkbox" role="switch" id="cfg-hud-show_trail" data-section="hud" data-field="show_trail">
+                            </div>
+                            <div class="setting-row">
+                                <label>Font Scale</label>
+                                <div class="setting-control">
+                                    <input type="range" min="0.3" max="1.0" step="0.05" id="cfg-hud-font_scale" data-section="hud" data-field="font_scale">
+                                    <output></output>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card log-card">
+                    <div class="card-header">
+                        <h2>Gesture Log</h2>
+                    </div>
+                    <div id="gesture-log" class="gesture-log"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/lib/socket.io.min.js"></script>
+    <script src="/static/lib/chart.min.js"></script>
+    <script src="/static/js/charts.js"></script>
+    <script src="/static/js/settings.js"></script>
+    <script src="/static/js/video.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
