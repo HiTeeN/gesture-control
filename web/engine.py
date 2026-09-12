@@ -109,6 +109,16 @@ class GestureEngine:
         except Exception as e:
             print(f"[Engine] Camera restart failed: {e}")
 
+    def _safe_process(self, frame):
+        """Process frame, returning None if tracker is mid-restart."""
+        tracker = self._tracker
+        if tracker is None or tracker._landmarker is None or tracker._cap is None:
+            return None
+        try:
+            return tracker.process(frame)
+        except Exception:
+            return None
+
     def apply_full_config(self, data: dict) -> bool:
         """Replace the entire config from a dict (from UI)."""
         from config import _dict_to_config
@@ -181,12 +191,19 @@ class GestureEngine:
             while self._running:
                 loop_start = time.perf_counter()
 
-                ret, frame = self._tracker.read_frame()
+                try:
+                    ret, frame = self._tracker.read_frame()
+                except Exception:
+                    time.sleep(0.01)
+                    continue
                 if not ret or frame is None:
                     time.sleep(0.01)
                     continue
 
-                data = self._tracker.process(frame)
+                data = self._safe_process(frame)
+                if data is None:
+                    time.sleep(0.01)
+                    continue
 
                 index_tip_smoothed = None
                 if data["index_tip_roi"] is not None:

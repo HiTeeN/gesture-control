@@ -189,7 +189,7 @@ def main() -> None:
 
                 # 15) Key handling
                 key = cv2.waitKey(1) & 0xFF
-                if key == ord('q') or key == 27:  # q or ESC
+                if key == ord('q'):  # q to quit
                     break
                 elif key == ord('h'):
                     show_hud = not show_hud
@@ -215,6 +215,7 @@ def main() -> None:
                 elif key == ord('x'):
                     calibrator.clear_calibration()
                     tracker.homography = None
+                    tracker.update_roi()
                     logger.info("Calibration cleared")
                 elif key == ord('b'):
                     cfg.preprocessing.enable_bg_subtraction = not cfg.preprocessing.enable_bg_subtraction
@@ -230,13 +231,16 @@ def main() -> None:
                     # Auto-advance on pinch (thumb-index)
                     if left_pinch <= cfg.gestures.pinch_click_threshold:
                         calibrator.on_camera_click(cam_x, cam_y)
+                        tracker.update_roi()
                         logger.info(f"ROI corner {len(calibrator.get_roi_corners())}/4 set")
 
                 # For screen calibration, use actual mouse position
                 elif calibrator.stage in Calibrator.SCREEN_STAGES:
+                    # Use physical mouse position (not gesture-controlled)
+                    mouse_pos = controller._mouse.position
                     # Auto-advance on pinch
                     if left_pinch <= cfg.gestures.pinch_click_threshold:
-                        calibrator.on_screen_tap(screen_pos[0], screen_pos[1])
+                        calibrator.on_screen_tap(int(mouse_pos[0]), int(mouse_pos[1]))
                         logger.info(f"Screen corner {len(calibrator.get_screen_corners())}/4 set")
                         if calibrator.stage == CalibrationStage.COMPLETE:
                             # Update tracker with new homography

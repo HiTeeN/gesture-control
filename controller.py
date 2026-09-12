@@ -57,6 +57,9 @@ class InputController:
         # Smoothed screen position (for locking reference)
         self._screen_pos: Tuple[int, int] = (self._cfg.display.width // 2, self._cfg.display.height // 2)
 
+        # Scroll accumulator (fractional scroll builds up until it crosses 1)
+        self._scroll_accumulator: float = 0.0
+
         # Gesture recognizer
         self._recognizer = GestureRecognizer()
         self._last_swipe_time: float = 0.0
@@ -106,10 +109,8 @@ class InputController:
         # 3) Handle gestures
         self._handle_gestures(gesture_state, now)
 
-        # 4) Coordinate lock management
-        any_click_active = gesture_state.type in (
-            GestureType.LEFT_CLICK, GestureType.DRAG, GestureType.DRAG_WINDOW
-        ) and gesture_state.is_active
+        # 4) Coordinate lock management (only for clicks, NOT drag — cursor must move during drag)
+        any_click_active = gesture_state.type == GestureType.LEFT_CLICK and gesture_state.is_active
         if self._cfg.gestures.lock_coordinates_on_pinch:
             if any_click_active and not self._lock_active:
                 self._lock_active = True
@@ -148,6 +149,15 @@ class InputController:
             if gesture_state.is_active:
                 self._mouse.click(mouse.Button.left, 2)
                 self._last_left_click = now
+
+        # Right Click
+        elif gtype == GestureType.RIGHT_CLICK:
+            if gesture_state.is_active:
+                if self._right_state == ClickState.UP:
+                    self._mouse.press(mouse.Button.right)
+                    self._right_state = ClickState.DOWN
+                    self._right_down_time = now
+                    self._last_right_click = now
 
         # Middle Click
         elif gtype == GestureType.MIDDLE_CLICK:
@@ -200,7 +210,13 @@ class InputController:
         if gtype == GestureType.SCROLL:
             dy = meta.get("scroll_dy", 0)
             if abs(dy) > self._cfg.gestures.scroll_threshold:
-                self._mouse.scroll(0, int(dy))
+                self._scroll_accumulator += dy
+                scroll_amount = int(self._scroll_accumulator)
+                if scroll_amount != 0:
+                    self._mouse.scroll(0, scroll_amount)
+                    self._scroll_accumulator -= scroll_amount
+        else:
+            self._scroll_accumulator = 0.0
 
         # Swipe gestures
         if gtype in (GestureType.SWIPE_LEFT, GestureType.SWIPE_RIGHT,

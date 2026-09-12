@@ -95,12 +95,12 @@ class GesturesConfig:
     lock_coordinates_on_pinch: bool = True
     drag_movement_threshold: float = 0.015
     scroll_gesture_enabled: bool = True
-    scroll_sensitivity: float = 3.0
+    scroll_sensitivity: float = 15.0
     scroll_threshold: float = 0.03
     swipe_enabled: bool = True
-    swipe_speed_threshold: float = 0.5
+    swipe_speed_threshold: float = 0.02
     swipe_cooldown_sec: float = 1.0
-    swipe_drag_enabled: bool = True
+    swipe_drag_enabled: bool = False
     swipe_drag_threshold: float = 0.02
     peace_enabled: bool = True
     pinch_ema_alpha: float = 0.35

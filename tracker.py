@@ -183,6 +183,12 @@ class VisionTracker:
             self._roi_w = int(frame_w * self._cfg.roi.width_ratio)
             self._roi_h = int(frame_h * self._cfg.roi.height_ratio)
 
+    def update_roi(self) -> None:
+        """Re-read ROI from config (call after calibration)."""
+        actual_w = int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)) if self._cap else 640
+        actual_h = int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) if self._cap else 480
+        self._init_roi(actual_w, actual_h)
+
     def stop(self) -> None:
         """Release resources."""
         if self._landmarker:

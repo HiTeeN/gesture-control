@@ -72,7 +72,7 @@ class GestureRecognizer:
         self._swipe_cooldown_until: float = 0.0
         self._mode_cooldown_until: float = 0.0
         self._velocity_buffer: list[np.ndarray] = []
-        self._velocity_buffer_len = 3
+        self._velocity_buffer_len = 5
 
         # Double click tracking
         self._last_left_click_time: float = 0.0
@@ -296,8 +296,8 @@ class GestureRecognizer:
                 self.current.type = GestureType.DRAG
                 self.current.metadata["drag_start"] = self.current.start_pos
 
-        # --- Scroll (three-finger pinch: thumb + index + middle) ---
-        if self._cfg.gestures.scroll_gesture_enabled and pose == HandPose.POINTING:
+        # --- Scroll + Swipe (three-finger pinch: thumb + index + middle) ---
+        if self._cfg.gestures.scroll_gesture_enabled:
             thumb = landmarks[4]
             index = landmarks[8]
             middle = landmarks[12]
@@ -308,48 +308,37 @@ class GestureRecognizer:
             dist_tm = np.linalg.norm(thumb[:2] - middle[:2]) / hand_scale
             dist_im = np.linalg.norm(index[:2] - middle[:2]) / hand_scale
 
-            if (dist_ti < click_thresh and
+            three_finger_pinch = (dist_ti < click_thresh and
                 dist_tm < click_thresh and
-                dist_im < click_thresh * 1.5):
+                dist_im < click_thresh * 1.5)
 
-                if self.current.type != GestureType.SCROLL:
+            if three_finger_pinch:
+                if self.current.type not in (GestureType.SCROLL, GestureType.SWIPE_LEFT, GestureType.SWIPE_RIGHT):
                     self.current.type = GestureType.SCROLL
                     self.current.is_active = True
                     self.current.start_pos = landmarks[8][:2].copy()
                     self.current.start_time = now
+                    self._swipe_cooldown_until = now + self._cfg.gestures.swipe_cooldown_sec
                 else:
+                    dx = (landmarks[8][0] - self.current.start_pos[0]) * self._cfg.gestures.scroll_sensitivity
                     dy = (self.current.start_pos[1] - landmarks[8][1]) * self._cfg.gestures.scroll_sensitivity
-                    self.current.metadata["scroll_dy"] = dy
-                    self.current.start_pos = landmarks[8][:2].copy()
-            elif self.current.type == GestureType.SCROLL:
+
+                    if now > self._swipe_cooldown_until and abs(dx) > abs(dy) and abs(dx) > self._cfg.gestures.swipe_speed_threshold:
+                        if dx > 0:
+                            self.current.type = GestureType.SWIPE_RIGHT
+                        else:
+                            self.current.type = GestureType.SWIPE_LEFT
+                        self.current.is_active = True
+                        self.current.start_time = now
+                        self.current.metadata["velocity"] = [dx, dy]
+                        self._swipe_cooldown_until = now + self._cfg.gestures.swipe_cooldown_sec
+                        self.current.start_pos = landmarks[8][:2].copy()
+                    else:
+                        self.current.type = GestureType.SCROLL
+                        self.current.metadata["scroll_dy"] = dy
+                        self.current.start_pos = landmarks[8][:2].copy()
+            elif self.current.type in (GestureType.SCROLL, GestureType.SWIPE_LEFT, GestureType.SWIPE_RIGHT):
                 self.current.reset()
-
-        # --- Swipe (open hand + fast movement) ---
-        if (self._cfg.gestures.swipe_enabled and
-            pose == HandPose.OPEN and
-            now > self._swipe_cooldown_until and
-            len(self._velocity_buffer) >= 2):
-
-            avg_vel = np.mean(self._velocity_buffer, axis=0)
-            speed = np.linalg.norm(avg_vel)
-
-            if speed > self._cfg.gestures.swipe_speed_threshold:
-                if abs(avg_vel[0]) > abs(avg_vel[1]):
-                    if avg_vel[0] > 0:
-                        self.current.type = GestureType.SWIPE_RIGHT
-                    else:
-                        self.current.type = GestureType.SWIPE_LEFT
-                else:
-                    if avg_vel[1] > 0:
-                        self.current.type = GestureType.SWIPE_DOWN
-                    else:
-                        self.current.type = GestureType.SWIPE_UP
-
-                self.current.is_active = True
-                self.current.start_time = now
-                self.current.metadata["velocity"] = avg_vel.tolist()
-                self._swipe_cooldown_until = now + self._cfg.gestures.swipe_cooldown_sec
-                self._velocity_buffer.clear()
 
         # --- Swipe drag (SWIPE_UP/SWIPE_DOWN → DRAG_WINDOW) ---
         if self._cfg.gestures.swipe_drag_enabled:
