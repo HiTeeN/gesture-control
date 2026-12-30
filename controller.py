@@ -94,6 +94,7 @@ class InputController:
         gesture_state = self._recognizer.update(landmarks, pinch_distances, hand_detected)
 
         # 2) Map ROI to screen coordinates
+        pointer_enabled = self._cfg.gestures.pointer_control_enabled
         if index_tip_roi is not None:
             x_roi, y_roi = index_tip_roi
             screen_x = int(np.interp(x_roi, [0.0, 1.0], [0, self._cfg.display.width - 1]))
@@ -101,19 +102,28 @@ class InputController:
             screen_x = int(np.clip(screen_x, 0, self._cfg.display.width - 1))
             screen_y = int(np.clip(screen_y, 0, self._cfg.display.height - 1))
 
-            if not self._lock_active:
+            if pointer_enabled and not self._lock_active:
                 self._screen_pos = (screen_x, screen_y)
                 self._mouse.position = (screen_x, screen_y)
         else:
             # No hand detected - maintain last position
             screen_x, screen_y = self._screen_pos
 
+        if not pointer_enabled:
+            # The finger does not drive the cursor: gestures act at the user's
+            # current cursor position, which the app never moves.
+            try:
+                px, py = self._mouse.position
+                self._screen_pos = (int(px), int(py))
+            except Exception:
+                pass
+
         # 3) Handle gestures
         self._handle_gestures(gesture_state, now)
 
         # 4) Coordinate lock management (only for clicks, NOT drag — cursor must move during drag)
         any_click_active = gesture_state.type == GestureType.LEFT_CLICK and gesture_state.is_active
-        if self._cfg.gestures.lock_coordinates_on_pinch:
+        if self._cfg.gestures.lock_coordinates_on_pinch and pointer_enabled:
             if any_click_active and not self._lock_active:
                 self._lock_active = True
                 self._locked_pos = self._screen_pos

@@ -54,6 +54,13 @@
   из 5 кадров → SWIPE_LEFT/RIGHT/UP/DOWN.
 - `config.py` — новые поля: `gestures.fist_escape_hold_sec` (0.5),
   `gestures.swipe_distance_threshold` (0.15).
+- `config.py` / `controller.py` / `dashboard.html` — новый переключатель
+  `gestures.pointer_control_enabled` (дефолт true): при `false` указательный
+  палец НЕ двигает курсор, жесты (клики, скролл, свайпы, скриншот, Esc)
+  срабатывают в текущей позиции курсора. В дашборде: вкладка Gestures →
+  Toggles → «Pointer Control (finger → mouse)». Сейчас в конфиге `false`.
+  Ограничения при выключенном указателе: drag не тянет курсор (он не движется),
+  экранная клавиатура (keyboard mode) не работает — ей нужен hover по курсору.
 - `swipe_drag_enabled` выключен: путь DRAG_WINDOW в `controller.py` передаёт
   нормализованные координаты (0..1) в `mouse.position` → курсор улетает в угол;
   свайп вверх/вниз при этом делает scroll.

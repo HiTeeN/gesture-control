@@ -107,6 +107,7 @@ class GesturesConfig:
     pinch_ema_alpha: float = 0.35
     pinch_hold_time: float = 0.08
     fist_escape_hold_sec: float = 0.5
+    pointer_control_enabled: bool = True
 
 
 @dataclass
