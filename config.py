@@ -101,10 +101,12 @@ class GesturesConfig:
     swipe_speed_threshold: float = 0.02
     swipe_cooldown_sec: float = 1.0
     swipe_drag_enabled: bool = False
+    swipe_distance_threshold: float = 0.15
     swipe_drag_threshold: float = 0.02
     peace_enabled: bool = True
     pinch_ema_alpha: float = 0.35
     pinch_hold_time: float = 0.08
+    fist_escape_hold_sec: float = 0.5
 
 
 @dataclass

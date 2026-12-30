@@ -64,6 +64,8 @@ class InputController:
         self._recognizer = GestureRecognizer()
         self._last_swipe_time: float = 0.0
         self._peace_triggered: bool = False
+        self._escape_sent: bool = False
+        self._double_click_sent: bool = False
 
     @property
     def mode(self) -> Mode:
@@ -144,9 +146,10 @@ class InputController:
                 self._left_state = ClickState.DOWN
                 self._left_down_time = now
 
-        # Double Click
+        # Double Click (one-shot per gesture, like ESCAPE)
         elif gtype == GestureType.DOUBLE_CLICK:
-            if gesture_state.is_active:
+            if gesture_state.is_active and not self._double_click_sent:
+                self._double_click_sent = True
                 self._mouse.click(mouse.Button.left, 2)
                 self._last_left_click = now
 
@@ -237,9 +240,10 @@ class InputController:
                         self._mouse.position = (int(sx), int(sy))
                         self._middle_state = ClickState.DOWN
 
-        # Escape (from fist)
+        # Escape (from fist) — once per gesture, not on every frame
         if gtype == GestureType.ESCAPE:
-            if gesture_state.is_active:
+            if gesture_state.is_active and not self._escape_sent:
+                self._escape_sent = True
                 self._mouse.release(mouse.Button.left)
                 self._mouse.release(mouse.Button.right)
                 self._mouse.release(mouse.Button.middle)
@@ -248,6 +252,11 @@ class InputController:
                 if hasattr(self, '_middle_state'):
                     self._middle_state = ClickState.UP
                 self._keyboard.tap(keyboard.Key.esc)
+        else:
+            self._escape_sent = False
+
+        if gtype != GestureType.DOUBLE_CLICK:
+            self._double_click_sent = False
 
         # Peace sign - screenshot
         if gtype == GestureType.PEACE:

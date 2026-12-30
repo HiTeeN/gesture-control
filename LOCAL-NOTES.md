@@ -35,6 +35,34 @@
   пропала (раньше в дашборде висело старое значение «Quality»).
 - `config.py` — свойство `CAMERA_INDEX` возвращало `self.camera.index`
   (такого поля нет → AttributeError); теперь `self.camera.device`.
+- `gestures.py` — **`_classify_pose`: ветка POINTING стояла после `if num_extended <= 1: FIST`**
+  и была недостижима. Палец с вытянутым указательным классифицировался как FIST →
+  ESCAPE на каждом кадре → приложение слало Esc в активное окно (Hermes Desktop
+  трактовал это как «прервать ход»). Теперь POINTING проверяется раньше FIST.
+- `gestures.py` — состояние POINT (курсор) блокировало все pinch-жесты: переходы
+  left/right/middle click и peace требовали `current.type == NONE`. Теперь
+  `idle = (NONE, POINT)`.
+- `gestures.py` — FIST → ESCAPE теперь требует удержания кулака `fist_escape_hold_sec`
+  (0.5 с) и отсутствия активного щипка (щипок поджимает указательный палец и раньше
+  выглядел как кулак). Один ESC на жест.
+- `gestures.py` — двойной клик: код ставил DOUBLE_CLICK и тут же перезаписывал его
+  на LEFT_CLICK; переписан. `controller.py`: DOUBLE_CLICK и ESCAPE срабатывают
+  один раз на жест, а не каждый кадр.
+- `gestures.py` — **open-hand свайпы не были реализованы** (`_velocity_buffer`
+  никто не читал, SWIPE_UP/DOWN нигде не выставлялись). Добавлено: при позе OPEN
+  и смещении указательного пальца ≥ `swipe_distance_threshold` (0.15) за окно
+  из 5 кадров → SWIPE_LEFT/RIGHT/UP/DOWN.
+- `config.py` — новые поля: `gestures.fist_escape_hold_sec` (0.5),
+  `gestures.swipe_distance_threshold` (0.15).
+- `swipe_drag_enabled` выключен: путь DRAG_WINDOW в `controller.py` передаёт
+  нормализованные координаты (0..1) в `mouse.position` → курсор улетает в угол;
+  свайп вверх/вниз при этом делает scroll.
+
+## Калибровка порогов под руку
+
+`./record-pinch.sh` — записывает реальные pinch-расстояния с камеры по фазам
+(point / left / right / middle / mode_switch / open_hand / fist) в
+`~/.gesture_control/pinch_record_*.csv` и печатает сводку min/p10/p50/p90.
 
 ## Что проверено
 

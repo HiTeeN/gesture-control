@@ -95,6 +95,7 @@ class GestureRecognizer:
             "middle_click": 0.0,
             "mode_switch": 0.0,
         }
+        self._fist_start_time: float = 0.0
         self._pinch_hold_required = 0.08  # 80ms minimum contact before registering
         self._pinch_pressed: dict[str, bool] = {
             "left_click": False,
@@ -169,6 +170,12 @@ class GestureRecognizer:
         if extended[1] and extended[2] and not extended[0] and not extended[3] and not extended[4]:
             return HandPose.PEACE
 
+        # Pointing: only index extended. Must be checked BEFORE the fist branch:
+        # "only index extended" also has num_extended == 1 and was swallowed by FIST,
+        # so pointing the finger (cursor control) produced ESCAPE on every frame.
+        if extended[1] and not extended[0] and not extended[2] and not extended[3] and not extended[4]:
+            return HandPose.POINTING
+
         # Fist: no fingers extended (or only thumb)
         if num_extended <= 1:
             return HandPose.FIST
@@ -176,10 +183,6 @@ class GestureRecognizer:
         # Open hand: all fingers extended
         if num_extended >= 4:
             return HandPose.OPEN
-
-        # Pointing: only index extended
-        if extended[1] and not extended[0] and not extended[2] and not extended[3] and not extended[4]:
-            return HandPose.POINTING
 
         return HandPose.PARTIAL
 
@@ -224,12 +227,16 @@ class GestureRecognizer:
         else:
             self._pinch_hold_times["mode_switch"] = 0.0
 
+        # POINT is the resting state while the index finger drives the cursor,
+        # so pinch gestures must also be allowed to start from it.
+        idle = (GestureType.NONE, GestureType.POINT)
+
         # --- Middle Click (thumb-ring) ---
         if self.current.type == GestureType.MIDDLE_CLICK:
             if middle_pinch >= middle_click_release:
                 self._pinch_hold_times["middle_click"] = 0.0
                 self.current.reset()
-        elif middle_pinch <= middle_click_thresh and self.current.type == GestureType.NONE:
+        elif middle_pinch <= middle_click_thresh and self.current.type in idle:
             self._pinch_hold_times["middle_click"] += dt
             if self._pinch_hold_times["middle_click"] >= hold_time:
                 self.current.type = GestureType.MIDDLE_CLICK
@@ -244,7 +251,7 @@ class GestureRecognizer:
             if right_pinch >= right_click_release:
                 self._pinch_hold_times["right_click"] = 0.0
                 self.current.reset()
-        elif right_pinch <= right_click_thresh and self.current.type == GestureType.NONE:
+        elif right_pinch <= right_click_thresh and self.current.type in idle:
             self._pinch_hold_times["right_click"] += dt
             if self._pinch_hold_times["right_click"] >= hold_time:
                 self.current.type = GestureType.RIGHT_CLICK
@@ -263,28 +270,28 @@ class GestureRecognizer:
                 if self._drag_started:
                     self.current.type = GestureType.DRAG
                     self.current.metadata["drag_start"] = self.current.start_pos
-        elif left_pinch <= click_thresh and self.current.type == GestureType.NONE:
+        elif left_pinch <= click_thresh and self.current.type in idle:
             self._pinch_hold_times["left_click"] += dt
             if self._pinch_hold_times["left_click"] >= hold_time:
-                # Double-click detection
-                if now - self._last_left_click_time < self._cfg.gestures.double_click_cooldown_sec:
-                    self._click_count += 1
-                    if self._click_count >= 2:
-                        self.current.type = GestureType.DOUBLE_CLICK
-                        self.current.is_active = True
-                        self.current.start_time = now
-                        self.current.start_pos = landmarks[8][:2].copy()
-                        self._drag_started = False
-                        self._click_count = 0
-                else:
-                    self._click_count = 1
+                # Double-click: second pinch inside the cooldown window.
+                # (The old code set DOUBLE_CLICK and then overwrote it with LEFT_CLICK.)
+                double_click = (
+                    self._click_count >= 1
+                    and now - self._last_left_click_time
+                    < self._cfg.gestures.double_click_cooldown_sec
+                )
                 self._last_left_click_time = now
-                self.current.type = GestureType.LEFT_CLICK
                 self.current.is_active = True
                 self.current.start_time = now
                 self.current.start_pos = landmarks[8][:2].copy()
                 self._drag_started = False
                 self._pinch_hold_times["left_click"] = 0.0
+                if double_click:
+                    self.current.type = GestureType.DOUBLE_CLICK
+                    self._click_count = 0
+                else:
+                    self.current.type = GestureType.LEFT_CLICK
+                    self._click_count = 1
         else:
             self._pinch_hold_times["left_click"] = 0.0
 
@@ -340,6 +347,31 @@ class GestureRecognizer:
             elif self.current.type in (GestureType.SCROLL, GestureType.SWIPE_LEFT, GestureType.SWIPE_RIGHT):
                 self.current.reset()
 
+        # --- Open-hand swipe ---
+        # Upstream never produced SWIPE_UP/SWIPE_DOWN and the velocity buffer was
+        # unused, so open-hand swipes (Alt+Tab / scroll) never fired.
+        if self._cfg.gestures.swipe_enabled:
+            if self.current.type in (GestureType.SWIPE_UP, GestureType.SWIPE_DOWN):
+                # one-shot: drop the state on the next frame
+                self.current.reset()
+            elif (pose == HandPose.OPEN and self.current.type == GestureType.NONE
+                    and self._velocity_buffer):
+                disp = np.sum(self._velocity_buffer, axis=0)
+                dist = float(np.linalg.norm(disp))
+                if (dist >= self._cfg.gestures.swipe_distance_threshold
+                        and now > self._swipe_cooldown_until):
+                    dx, dy = float(disp[0]), float(disp[1])
+                    if abs(dx) >= abs(dy):
+                        gtype = GestureType.SWIPE_RIGHT if dx > 0 else GestureType.SWIPE_LEFT
+                    else:
+                        gtype = GestureType.SWIPE_DOWN if dy > 0 else GestureType.SWIPE_UP
+                    self.current.type = gtype
+                    self.current.is_active = True
+                    self.current.start_time = now
+                    self.current.metadata["velocity"] = [dx, dy]
+                    self._swipe_cooldown_until = now + self._cfg.gestures.swipe_cooldown_sec
+                    self._velocity_buffer.clear()
+
         # --- Swipe drag (SWIPE_UP/SWIPE_DOWN → DRAG_WINDOW) ---
         if self._cfg.gestures.swipe_drag_enabled:
             if self.current.type in (GestureType.SWIPE_UP, GestureType.SWIPE_DOWN):
@@ -358,26 +390,42 @@ class GestureRecognizer:
 
         # --- Peace Sign ---
         if self._cfg.gestures.peace_enabled and pose == HandPose.PEACE:
-            if self.current.type == GestureType.NONE:
+            if self.current.type in idle:
                 self.current.type = GestureType.PEACE
                 self.current.is_active = True
                 self.current.start_time = now
 
         # --- Fist → Escape ---
-        if pose == HandPose.FIST:
-            if self.current.type == GestureType.NONE or self.current.type in (GestureType.LEFT_CLICK, GestureType.DRAG, GestureType.DRAG_WINDOW):
+        # A real fist must be held for fist_escape_hold_sec and must not be a pinch:
+        # pinching curls the index finger, which used to be classified as a fist and
+        # turned every pinch into ESCAPE.
+        pinching = (
+            left_pinch <= release_thresh
+            or right_pinch <= right_click_release
+            or middle_pinch <= middle_click_release
+            or mode_pinch <= mode_release
+        )
+        if pose == HandPose.FIST and not pinching:
+            if self._fist_start_time == 0.0:
+                self._fist_start_time = now
+            if (not self._escape_triggered
+                    and now - self._fist_start_time >= self._cfg.gestures.fist_escape_hold_sec
+                    and self.current.type in (GestureType.NONE, GestureType.POINT,
+                                              GestureType.LEFT_CLICK, GestureType.DRAG,
+                                              GestureType.DRAG_WINDOW)):
                 self.current.type = GestureType.ESCAPE
                 self.current.is_active = True
                 self.current.start_time = now
                 self._escape_triggered = True
-            elif self.current.type == GestureType.ESCAPE:
-                self._escape_triggered = True
+        else:
+            self._fist_start_time = 0.0
+            if pose != HandPose.FIST:
+                self._escape_triggered = False
 
         # --- Reset escape after triggering ---
         if self.current.type == GestureType.ESCAPE and self._escape_triggered:
             if now - self.current.start_time > 0.5:
                 self.current.reset()
-                self._escape_triggered = False
 
         # --- Default: Pointing ---
         if self.current.type == GestureType.NONE and pose in (HandPose.POINTING, HandPose.PARTIAL):
@@ -390,6 +438,8 @@ class GestureRecognizer:
         self._velocity_buffer.clear()
         self._drag_started = False
         self._pinch_ema.clear()
+        self._escape_triggered = False
+        self._fist_start_time = 0.0
         self._pinch_hold_times = {
             "left_click": 0.0,
             "right_click": 0.0,
