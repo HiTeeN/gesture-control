@@ -251,6 +251,7 @@ class VisionTracker:
         self._timestamp_ms = int(time.perf_counter() * 1000)
 
         self._hand_detected = False
+        self._detection_quality = 0.0
         landmarks = None
         hand_scale = 1.0
         index_tip_roi = None

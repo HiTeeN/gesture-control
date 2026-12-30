@@ -170,8 +170,8 @@ class Config:
         return self.display.height
 
     @property
-    def CAMERA_INDEX(self) -> int:
-        return self.camera.index
+    def CAMERA_INDEX(self) -> int | str:
+        return self.camera.device
 
     @property
     def CAMERA_WIDTH(self) -> int:

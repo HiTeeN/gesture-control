@@ -1,0 +1,57 @@
+# Gesture Control — локальная установка (2026-12-31)
+
+## Где что лежит
+
+- Проект: `/home/hiteen/Projects/gesture-control` (ext4)
+- Виртуальное окружение: `.venv` (Python 3.12.3, `/usr/bin/python3.12`)
+- Модель: `hand_landmarker.task` (7.5 MB), веб-библиотеки в `web/static/lib/`
+- Конфиг: `~/.gesture_control/config.yaml`, лог: `~/.gesture_control/gesture.log`
+
+## Запуск
+
+| Команда | Что делает |
+|---|---|
+| `./start-dashboard.sh` | веб-дашборд на http://127.0.0.1:5000 (порт: `PORT=...`) |
+| `./start-cv.sh` | режим окна OpenCV (HUD, калибровка клавишами) |
+| `./stop.sh` | остановить запущенный экземпляр |
+
+В меню приложений KDE добавлены пункты: «Gesture Control — Dashboard»,
+«Gesture Control — OpenCV», «Gesture Control — Stop»
+(`~/.local/share/applications/gesture-control-*.desktop`).
+
+## Изменённые настройки в `~/.gesture_control/config.yaml`
+
+| Параметр | Было | Стало | Почему |
+|---|---|---|---|
+| `display.width/height` | 1366×768 | 3840×1080 | два монитора 1920×1080 рядом (DP-2 + DP-1-1) |
+| `camera.auto_exposure` | false | true | ручное значение `exposure: -6` камера не принимала (читалось -1), авто-экспозиция работает |
+| `camera.auto_white_balance` | false | true | то же самое для баланса белого |
+| `preprocessing.enable_bg_subtraction` | true | **false** | MOG2-маска стирает неподвижную руку за 1–4 кадра (проверено на фото: детекция падает после 1-го кадра); с `false` рука детектится стабильно |
+| `gestures.swipe_drag_enabled` | false | true | свайп вверх/вниз = Alt+drag окна (как обещает README; KDE двигает окно по Alt+ЛКМ) |
+
+## Локальные патчи (поверх upstream `f970fff`)
+
+- `tracker.py` — `process()`: `self._detection_quality` сбрасывается в 0, если рука
+  пропала (раньше в дашборде висело старое значение «Quality»).
+- `config.py` — свойство `CAMERA_INDEX` возвращало `self.camera.index`
+  (такого поля нет → AttributeError); теперь `self.camera.device`.
+
+## Что проверено
+
+- `pytest tests/` — 7 passed.
+- Камера: `/dev/video0` (USB2.0 HD UVC WebCam), 640×480, OpenCV 5.1, MediaPipe 1.5.0.
+- Детекция руки: на тестовом фото MediaPipe (woman_hands.jpg) `hand_detected=True`,
+  quality 0.55–0.91; после отключения bg_subtraction держится все 10 кадров.
+- Дашборд: `GET /` → 200, `/api/state`, `/api/cameras` отвечают; SocketIO шлёт
+  `state_snapshot`, `video_frame` (~15 КБ JPEG), `metrics_update`.
+- Режим OpenCV: стартует, `VisionTracker` инициализируется, чисто выходит по Ctrl+C.
+
+## Особенности
+
+- `/dev/video1` — metadata-устройство той же камеры (не открывается). В списке
+  камер дашборда оно тоже появляется — выбирать надо `/dev/video0`.
+- В тёмной комнате камера отдаёт 7–15 fps (длинная выдержка) — это не тормоза кода:
+  препроцессинг 4 мс + MediaPipe 9 мс на кадр.
+- `run_dashboard.py` по умолчанию слушает `0.0.0.0`; скрипты запускают на `127.0.0.1`.
+- Калибровка: в окне OpenCV клавиша `c` — ROI по 4 углам, `C` — калибровка экрана,
+  `x` — сброс. В дашборде всё то же через вкладки настроек.
